@@ -1,10 +1,10 @@
 import type { StepStatus, WorkflowStatus } from "../db/schema";
 
 export const WORKFLOW_TRANSITIONS: Record<WorkflowStatus, readonly WorkflowStatus[]> = {
-  planned: ["awaiting_confirmation", "running", "cancelled", "denied", "needs_clarification"],
+  planned: ["awaiting_confirmation", "running", "completed", "cancelled", "denied", "needs_clarification"],
   awaiting_confirmation: ["running", "cancelled"],
-  running: ["completed", "failed", "rolled_back"],
-  completed: [],
+  running: ["completed", "failed", "rolled_back", "needs_clarification"],
+  completed: ["rolled_back"], // 60-second undo
   failed: [],
   cancelled: [],
   rolled_back: [],
@@ -14,7 +14,8 @@ export const WORKFLOW_TRANSITIONS: Record<WorkflowStatus, readonly WorkflowStatu
 
 export const STEP_TRANSITIONS: Record<StepStatus, readonly StepStatus[]> = {
   pending: ["running", "skipped"],
-  running: ["succeeded", "failed"],
+  running: ["verifying", "failed"],
+  verifying: ["succeeded", "running", "failed"], // running = retry after a failed verification
   succeeded: ["compensated"],
   failed: [],
   skipped: [],
@@ -51,6 +52,7 @@ export function assertStepTransition(from: StepStatus, to: StepStatus): void {
   if (!canTransitionStep(from, to)) throw new IllegalTransitionError("step", from, to);
 }
 
+/** Terminal = no further automatic progress (completed can still be undone by the user). */
 export function isTerminal(status: WorkflowStatus): boolean {
-  return WORKFLOW_TRANSITIONS[status].length === 0;
+  return status === "completed" || WORKFLOW_TRANSITIONS[status].length === 0;
 }
