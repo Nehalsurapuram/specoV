@@ -26,10 +26,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const { actor, db } = session;
   const url = new URL(req.url);
-  let lastSeq = Number(req.headers.get("last-event-id") ?? url.searchParams.get("lastEventId") ?? 0) || 0;
+  const resumeFrom = Number(req.headers.get("last-event-id") ?? url.searchParams.get("lastEventId") ?? 0);
+  let lastSeq = Number.isInteger(resumeFrom) && resumeFrom > 0 && resumeFrom < 2_147_483_647 ? resumeFrom : 0;
 
   try {
-    await getWorkflowEvents(db, actor, id, Number.MAX_SAFE_INTEGER); // ownership check up front
+    await getWorkflowEvents(db, actor, id, 2_147_483_647); // ownership check up front (int4 max: returns no rows)
   } catch (err) {
     return errorResponse(err);
   }

@@ -15,7 +15,8 @@
     "db:seed": "tsx src/server/db/seed.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "evals": "tsx evals/run.ts --mode=mock",
-    "evals:real": "tsx evals/run.ts --mode=real"
+    "evals:real": "tsx evals/run.ts --mode=real",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

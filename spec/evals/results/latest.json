@@ -1,8 +1,8 @@
 {
   "mode": "mock",
   "llm": "mock",
-  "ranAt": "2026-12-01T07:27:25.838Z",
-  "durationMs": 6267,
+  "ranAt": "2026-12-01T07:34:34.484Z",
+  "durationMs": 6401,
   "metrics": {
     "total": 40,
     "passed": 40,
