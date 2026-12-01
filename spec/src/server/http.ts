@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { ZodError, type z } from "zod";
 import { auth } from "@/auth";
 import { getDb, type Db } from "./db/client";
@@ -63,6 +64,8 @@ export function errorResponse(err: unknown): Response {
 /** Wraps a route handler with auth + uniform error mapping. */
 export function route<C>(handler: (req: Request, ctx: C, session: { actor: Actor; db: Db }) => Promise<Response>) {
   return async (req: Request, ctx: C): Promise<Response> => {
+    // Request-time only: lets Next stop prerendering here instead of inside our try/catch.
+    await connection();
     try {
       return await handler(req, ctx, await requireActor());
     } catch (err) {

@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { errorResponse, requireActor } from "@/server/http";
 import { TERMINAL } from "@/lib/workflow-types";
 import { getWorkflowEvents, getWorkflowStatus } from "@/server/workflow/engine";
@@ -15,6 +16,7 @@ const HEARTBEAT_MS = 15_000;
  * left off. Sends heartbeats and closes cleanly near maxDuration.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  await connection();
   let session;
   try {
     session = await requireActor();
