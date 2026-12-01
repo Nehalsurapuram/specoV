@@ -1,5 +1,5 @@
 import {
-  date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -12,14 +12,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("role", ["employee", "manager", "admin"]);
-export const leaveTypeEnum = pgEnum("leave_type", ["annual", "sick", "personal"]);
-export const leaveStatusEnum = pgEnum("leave_status", [
-  "pending",
-  "approved",
-  "rejected",
-  "cancelled",
-]);
+export const roleEnum = pgEnum("role", ["support_agent", "finance_analyst", "admin"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["succeeded", "failed", "pending", "refunded"]);
+export const orderStatusEnum = pgEnum("order_status", ["paid", "pending", "failed", "refunded", "shipped"]);
+export const reportStatusEnum = pgEnum("report_status", ["generated", "exported", "voided"]);
 export const workflowStatusEnum = pgEnum("workflow_status", [
   "planned",
   "awaiting_confirmation",
@@ -34,6 +30,7 @@ export const workflowStatusEnum = pgEnum("workflow_status", [
 export const stepStatusEnum = pgEnum("step_status", [
   "pending",
   "running",
+  "verifying",
   "succeeded",
   "failed",
   "skipped",
@@ -46,54 +43,81 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").notNull(),
-  managerId: uuid("manager_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const leaveBalances = pgTable(
-  "leave_balances",
+export const products = pgTable("products", {
+  id: text("id").primaryKey(), // prd_01
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  price: doublePrecision("price").notNull(),
+  rating: doublePrecision("rating").notNull(),
+  specs: jsonb("specs").$type<Record<string, string | number>>().notNull(),
+});
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: text("id").primaryKey(), // ord_5001
+    customer: text("customer").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    status: orderStatusEnum("status").notNull(),
+    total: doublePrecision("total").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("orders_created").on(t.createdAt)],
+);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: text("id").primaryKey(), // pay_1042
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: paymentStatusEnum("status").notNull(),
+    amount: doublePrecision("amount").notNull(),
+    method: text("method").notNull(), // card | wallet | bank_transfer
+    failureCode: text("failure_code"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("payments_created").on(t.createdAt), index("payments_status").on(t.status)],
+);
+
+export const paymentEvents = pgTable(
+  "payment_events",
   {
     id: serial("id").primaryKey(),
-    userId: uuid("user_id")
+    paymentId: text("payment_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    type: leaveTypeEnum("type").notNull(),
-    total: integer("total").notNull(),
-    used: integer("used").notNull().default(0),
+      .references(() => payments.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    type: text("type").notNull(),
+    message: text("message").notNull(),
+    payload: jsonb("payload").$type<Record<string, string | number | boolean | null>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
-  (t) => [uniqueIndex("leave_balances_user_type").on(t.userId, t.type)],
+  (t) => [uniqueIndex("payment_events_payment_seq").on(t.paymentId, t.seq)],
 );
 
-export const leaveRequests = pgTable(
-  "leave_requests",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    type: leaveTypeEnum("type").notNull(),
-    startDate: date("start_date", { mode: "string" }).notNull(),
-    endDate: date("end_date", { mode: "string" }).notNull(),
-    days: integer("days").notNull(),
-    reason: text("reason").notNull().default(""),
-    status: leaveStatusEnum("status").notNull().default("pending"),
-    decidedBy: uuid("decided_by"),
-    decisionComment: text("decision_comment"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("leave_requests_user").on(t.userId), index("leave_requests_status").on(t.status)],
-);
-
-export const notifications = pgTable("notifications", {
+export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),
-  recipientId: uuid("recipient_id")
+  type: text("type").notNull(),
+  rangeStart: text("range_start").notNull(),
+  rangeEnd: text("range_end").notNull(),
+  status: reportStatusEnum("status").notNull().default("generated"),
+  engine: text("engine").notNull().default("standard"),
+  rowCount: integer("row_count").notNull(),
+  summary: jsonb("summary").$type<Record<string, number>>().notNull(),
+  csv: text("csv"),
+  csvSha256: text("csv_sha256"),
+  redactedColumns: jsonb("redacted_columns").$type<string[]>(),
+  createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  senderId: uuid("sender_id").references(() => users.id, { onDelete: "set null" }),
-  message: text("message").notNull(),
-  relatedRequestId: uuid("related_request_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  exportedAt: timestamp("exported_at", { withTimezone: true }),
 });
 
 export const workflows = pgTable(
@@ -103,24 +127,25 @@ export const workflows = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    status: workflowStatusEnum("status").notNull().default("planned"),
     intentText: text("intent_text").notNull(),
-    /** Validated plan: ordered steps + planner metadata. */
+    goal: jsonb("goal"),
+    status: workflowStatusEnum("status").notNull().default("planned"),
+    /** Current plan (steps may be appended on replan). */
     plan: jsonb("plan").notNull(),
-    /** sha256 of the canonical plan; confirm must present the same hash. */
     planHash: text("plan_hash").notNull(),
-    /** Dry-run impact summary (Phase 11). */
+    /** UI snapshot when the workflow started (restored on rollback). */
+    startState: jsonb("start_state").notNull(),
+    /** Latest known UI state (initial snapshot, then browser reports + data effects). */
+    currentState: jsonb("current_state").notNull(),
     impact: jsonb("impact"),
-    /** Execution policy outcome (Phase 16). */
-    policy: jsonb("policy"),
-    /** Final human-readable result / clarification / denial. */
     result: jsonb("result"),
-    /** Demo-only failure injection: 0-based step index. */
-    simulateFailureAt: integer("simulate_failure_at"),
+    /** Demo-only failure injection. */
+    simulate: jsonb("simulate"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [index("workflows_user").on(t.userId)],
+  (t) => [index("workflows_user").on(t.userId), index("workflows_created").on(t.createdAt)],
 );
 
 export const workflowSteps = pgTable(
@@ -131,10 +156,13 @@ export const workflowSteps = pgTable(
       .notNull()
       .references(() => workflows.id, { onDelete: "cascade" }),
     index: integer("index").notNull(),
-    toolName: text("tool_name").notNull(),
+    actionId: text("action_id").notNull(),
+    kind: text("kind").notNull(), // ui | data
     input: jsonb("input").notNull(),
     output: jsonb("output"),
+    verification: jsonb("verification"),
     status: stepStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
     error: text("error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -172,12 +200,11 @@ export const auditLogs = pgTable(
 );
 
 export type Role = (typeof roleEnum.enumValues)[number];
-export type LeaveType = (typeof leaveTypeEnum.enumValues)[number];
-export type LeaveStatus = (typeof leaveStatusEnum.enumValues)[number];
 export type WorkflowStatus = (typeof workflowStatusEnum.enumValues)[number];
 export type StepStatus = (typeof stepStatusEnum.enumValues)[number];
 export type UserRow = typeof users.$inferSelect;
-export type LeaveRequestRow = typeof leaveRequests.$inferSelect;
+export type PaymentRow = typeof payments.$inferSelect;
+export type PaymentEventRow = typeof paymentEvents.$inferSelect;
+export type ReportRow = typeof reports.$inferSelect;
 export type WorkflowRow = typeof workflows.$inferSelect;
 export type WorkflowStepRow = typeof workflowSteps.$inferSelect;
-export type WorkflowEventRow = typeof workflowEvents.$inferSelect;
