@@ -13,6 +13,7 @@ import {
 const LEGAL_WF = new Set([
   "planned>awaiting_confirmation",
   "planned>running",
+  "planned>completed",
   "planned>cancelled",
   "planned>denied",
   "planned>needs_clarification",
@@ -21,13 +22,18 @@ const LEGAL_WF = new Set([
   "running>completed",
   "running>failed",
   "running>rolled_back",
+  "running>needs_clarification",
+  "completed>rolled_back",
 ]);
 
 const LEGAL_STEP = new Set([
   "pending>running",
   "pending>skipped",
-  "running>succeeded",
+  "running>verifying",
   "running>failed",
+  "verifying>succeeded",
+  "verifying>running",
+  "verifying>failed",
   "succeeded>compensated",
 ]);
 
@@ -42,11 +48,12 @@ describe("workflow transitions (exhaustive)", () => {
       });
     }
   }
-  it("terminal states have no exits", () => {
+  it("terminal states", () => {
     for (const s of ["completed", "failed", "cancelled", "rolled_back", "denied", "needs_clarification"] as const) {
       expect(isTerminal(s)).toBe(true);
     }
     expect(isTerminal("running")).toBe(false);
+    expect(isTerminal("awaiting_confirmation")).toBe(false);
   });
 });
 
@@ -56,7 +63,8 @@ describe("step transitions (exhaustive)", () => {
       const legal = LEGAL_STEP.has(`${from}>${to}`);
       it(`${from} -> ${to} is ${legal ? "legal" : "illegal"}`, () => {
         expect(canTransitionStep(from, to)).toBe(legal);
-        if (!legal) expect(() => assertStepTransition(from, to)).toThrow(IllegalTransitionError);
+        if (legal) expect(() => assertStepTransition(from, to)).not.toThrow();
+        else expect(() => assertStepTransition(from, to)).toThrow(IllegalTransitionError);
       });
     }
   }
