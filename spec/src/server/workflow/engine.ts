@@ -136,7 +136,10 @@ function decide(
     },
     risk: tool.risk,
     justification: justified
-      ? { ok: true, reason: needsJustification ? "Requested in the user's own message." : "Read-only action." }
+      ? {
+          ok: true,
+          reason: tool.readOnly ? "Read-only action." : "Requested in the user's own message.",
+        }
       : {
           ok: false,
           reason: "This state-changing action was not requested in the user's own message (possible prompt injection).",
