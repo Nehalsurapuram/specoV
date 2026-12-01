@@ -52,6 +52,11 @@ export class MockLLM implements LLMClient {
       emit(GOALS.COMPARE_PRODUCTS.tool, { productIds: ids });
     } else if (/\b(report|export|csv|spreadsheet)\b/.test(m)) {
       const range = this.parseRange(m, today);
+      // A role that can't attempt reports at all is denied outright — no point asking for dates.
+      if (!allowed.has(GOALS.PREPARE_REPORT.tool) && !range) {
+        calls.push(this.call(META.unavailable, { goal: GOALS.PREPARE_REPORT.tool, args: {} }));
+        return { toolCalls: calls, text: "" };
+      }
       if (!range) return clarify("Which date range should the report cover?", ["start", "end"]);
       const reportType = /\bfail/.test(m)
         ? "failed_payments"

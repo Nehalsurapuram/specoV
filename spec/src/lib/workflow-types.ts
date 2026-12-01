@@ -114,6 +114,8 @@ export interface WorkflowState {
   intent: string;
   status: WorkflowStatus;
   statusReason?: string;
+  /** When the current status was reached (ISO) — e.g. for the 60s undo countdown. */
+  statusAt?: string;
   llm?: string;
   goal?: { label: string; params: Record<string, unknown> };
   steps: StepView[];
@@ -179,7 +181,7 @@ export function applyEvent(s: WorkflowState, e: WorkflowEvent): WorkflowState {
     case "preview.ready":
       return { ...n, previews: e.payload.previews };
     case "workflow.status":
-      return { ...n, status: e.payload.to, statusReason: e.payload.reason };
+      return { ...n, status: e.payload.to, statusReason: e.payload.reason, statusAt: e.at };
     case "step.decision":
       return { ...n, decisions: [...s.decisions.filter((d) => d.index !== e.payload.index), e.payload] };
     case "step.status":
