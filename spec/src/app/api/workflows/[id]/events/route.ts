@@ -2,7 +2,7 @@ import { errorResponse, requireActor } from "@/server/http";
 import { TERMINAL } from "@/lib/workflow-types";
 import { getWorkflowEvents, getWorkflowStatus } from "@/server/workflow/engine";
 
-export const runtime = "nodejs";
+// Runs on the Node.js runtime (the default; Next 16 + cacheComponents forbids an explicit `runtime` export).
 /** Vercel caps function duration; we close a little before it and the client resumes. */
 export const maxDuration = 60;
 const CLOSE_AFTER_MS = (maxDuration - 8) * 1000;

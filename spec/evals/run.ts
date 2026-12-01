@@ -26,7 +26,7 @@ import { confirmWorkflow, getWorkflowEvents, submitIntent, type EngineOptions } 
 import { applyEvent, emptyState } from "../src/lib/workflow-types";
 import { CASES, type EvalCase } from "./cases";
 
-process.env.NODE_ENV ??= "test";
+process.env.LOG_LEVEL ??= "error";
 const TODAY = "2026-12-01";
 const mode = process.argv.includes("--mode=real") ? "real" : "mock";
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
