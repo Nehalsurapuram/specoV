@@ -180,7 +180,7 @@ export function ConsoleApp() {
       <CommandBar />
       <ConfirmDialog wf={activeWf} />
       <ActionCursor />
-      <div className="fixed right-4 bottom-4 z-[70] space-y-2">
+      <div className="fixed right-4 bottom-4 z-70 space-y-2">
         {toasts.map((t) => (
           <div
             key={t.id}

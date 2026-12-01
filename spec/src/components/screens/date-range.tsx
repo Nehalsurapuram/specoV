@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { DateRange } from "@/lib/app-state";
 import { lastMonth, todayIso } from "@/lib/dates";
 import { useConsole } from "@/lib/store";
 
 /** Two date inputs that commit through the same setDateRange action the engine uses. */
 export function DateRangePicker() {
   const range = useConsole((s) => s.app.dateRange);
+  // Remount the inputs whenever the committed range changes (e.g. an intent step set it).
+  return <DateRangeInputs key={`${range?.start ?? ""}|${range?.end ?? ""}`} range={range} />;
+}
+
+function DateRangeInputs({ range }: { range: DateRange | null }) {
   const dispatch = useConsole((s) => s.dispatchUi);
   const [start, setStart] = useState(range?.start ?? "");
   const [end, setEnd] = useState(range?.end ?? "");
-  useEffect(() => {
-    setStart(range?.start ?? "");
-    setEnd(range?.end ?? "");
-  }, [range?.start, range?.end]);
 
   const apply = (s: string, e: string) => {
     if (s && e) dispatch("setDateRange", { start: s, end: e }, "manual");

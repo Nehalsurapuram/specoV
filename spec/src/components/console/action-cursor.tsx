@@ -10,10 +10,7 @@ export function ActionCursor() {
   const [box, setBox] = useState<DOMRect | null>(null);
 
   useEffect(() => {
-    if (!cursor) {
-      setBox(null);
-      return;
-    }
+    if (!cursor) return;
     const find = () =>
       document.querySelector(`[data-intent-target="${CSS.escape(cursor.target)}"]`) ??
       document.querySelector(`[data-intent-target="${CSS.escape(cursor.target.split(":")[0] ?? "")}"]`);
@@ -38,7 +35,7 @@ export function ActionCursor() {
 
   if (!cursor || !box) return null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
+    <div className="pointer-events-none fixed inset-0 z-60" aria-hidden>
       <div
         className="absolute rounded-lg ring-2 ring-sky-500/80 shadow-[0_0_0_6px_rgba(14,165,233,0.15)] transition-all duration-500 ease-out"
         style={{ left: box.left - 4, top: box.top - 4, width: box.width + 8, height: box.height + 8 }}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, SkipBack } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { applyEvent, emptyState, type WorkflowEvent } from "@/lib/workflow-types";
@@ -29,21 +29,43 @@ function describe(e: WorkflowEvent): string {
 }
 
 /** Plays back any past workflow from workflow_events with a scrubber (Phase 17). */
+const subscribe = (cb: () => void) => {
+  window.addEventListener("popstate", cb);
+  return () => window.removeEventListener("popstate", cb);
+};
+
+function useUrlId(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => new URLSearchParams(window.location.search).get("id"),
+    () => null,
+  );
+}
+
 export function ReplayScreen() {
-  const [id, setId] = useState<string | null>(null);
-  useEffect(() => {
-    setId(new URLSearchParams(window.location.search).get("id"));
-  }, []);
+  const urlId = useUrlId();
+  const [picked, setPicked] = useState<string | null>(null);
+  const id = picked ?? urlId;
   const list = useFetch<HistoryRow[]>("/api/workflows");
   const events = useFetch<WorkflowEvent[]>(id ? `/api/workflows/${id}` : null);
-  const [pos, setPos] = useState(0);
+  /** null = "at the end" (newest event). */
+  const [posState, setPos] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const total = events.data?.length ?? 0;
+  const pos = posState ?? total;
 
-  useEffect(() => setPos(total), [total]);
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setPos((p) => (p >= total ? (setPlaying(false), p) : p + 1)), 450);
+    const t = setInterval(() => {
+      setPos((p) => {
+        const cur = p ?? total;
+        if (cur >= total) {
+          setPlaying(false);
+          return cur;
+        }
+        return cur + 1;
+      });
+    }, 450);
     return () => clearInterval(t);
   }, [playing, total]);
 
@@ -58,7 +80,8 @@ export function ReplayScreen() {
           className="h-8 max-w-full rounded-md border bg-background px-2 text-sm"
           value={id ?? ""}
           onChange={(e) => {
-            setId(e.target.value || null);
+            setPicked(e.target.value || null);
+            setPos(null);
             window.history.replaceState(null, "", e.target.value ? `/replay?id=${e.target.value}` : "/replay");
           }}
           aria-label="Workflow"

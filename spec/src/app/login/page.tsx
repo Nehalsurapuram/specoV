@@ -1,6 +1,7 @@
 "use client";
 
 import { Headset, LineChart, Loader2, ShieldCheck, Workflow } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ const ROLE_META = {
 } as const;
 
 export default function LoginPage() {
+  const router = useRouter();
   const [users, setUsers] = useState<DemoUser[]>([]);
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
@@ -45,7 +47,8 @@ export default function LoginPage() {
       setBusy(null);
       return;
     }
-    window.location.href = "/products";
+    router.replace("/products");
+    router.refresh();
   };
 
   return (

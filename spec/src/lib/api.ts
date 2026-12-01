@@ -20,7 +20,7 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   const text = await res.text();
   const json = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== "undefined") window.location.href = "/login";
+    if (res.status === 401 && typeof window !== "undefined") window.location.assign(new URL("/login", window.location.origin));
     throw new ApiError(res.status, typeof json.error === "string" ? json.error : `HTTP ${res.status}`, json);
   }
   return json as T;
