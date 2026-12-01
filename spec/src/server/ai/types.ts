@@ -1,19 +1,28 @@
-import type { Role } from "../db/schema";
-import type { LLMToolDefinition } from "../tools/registry";
+import type { AppState, Role } from "@/lib/app-state";
+import type { Goal, GoalType } from "@/lib/goals";
 
 export type JsonPrimitive = string | number | boolean | null;
 
-/** Untrusted stored records, always rendered to the LLM inside delimited <data> blocks. */
+/** Stored records, always rendered to the LLM inside delimited, escaped <data> blocks. */
 export interface DataBlock {
   source: string;
   description: string;
+  trust: "app" | "untrusted";
   items: Array<Record<string, JsonPrimitive>>;
 }
 
-export interface PlannerContext {
+export interface IntentContext {
   today: string;
   user: { name: string; role: Role };
+  /** Compact snapshot of the live UI state (for resolving "these", "this payment"). */
+  state: Pick<AppState, "route" | "selection" | "openPaymentId" | "dateRange" | "reportDraft" | "filters">;
   data: DataBlock[];
+}
+
+export interface LLMToolDefinition {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; [k: string]: unknown };
 }
 
 export interface LLMToolCall {
@@ -22,73 +31,45 @@ export interface LLMToolCall {
   input: unknown;
 }
 
-export interface LLMPlanResponse {
+export interface LLMResponse {
   toolCalls: LLMToolCall[];
   text: string;
   refused?: boolean;
-  /** Provider-specific transcript needed to continue the conversation on retry. */
+  /** Provider transcript needed to continue the conversation on retry. */
   raw?: unknown;
 }
 
-export interface LLMPlanRequest {
+export interface IntentRequest {
   message: string;
-  context: PlannerContext;
-  /** Tools the user is permitted to call, plus planner meta-tools. */
+  context: IntentContext;
+  /** Goal tools this role may attempt + meta tools. */
   tools: LLMToolDefinition[];
-  /** Actions that exist but the user may NOT perform (names + descriptions only). */
-  forbiddenActions: Array<{ name: string; description: string }>;
-  retry?: {
-    previous: LLMPlanResponse;
-    errors: Array<{ toolCallId: string; error: string }>;
-  };
+  /** Goals that exist but this role can't attempt. */
+  unavailableGoals: Array<{ tool: string; description: string }>;
+  retry?: { previous: LLMResponse; errors: Array<{ toolCallId: string; error: string }> };
 }
 
 export interface LLMClient {
   readonly name: string;
-  plan(req: LLMPlanRequest): Promise<LLMPlanResponse>;
-}
-
-export type Confidence = "low" | "medium" | "high";
-
-export interface PlanStep {
-  index: number;
-  tool: string;
-  args: Record<string, unknown>;
-  /** "forbidden_request": the user asked for an action they lack permission for. */
-  origin: "llm" | "forbidden_request";
+  extract(req: IntentRequest): Promise<LLMResponse>;
 }
 
 export interface SecurityFinding {
-  kind: "prompt_injection";
   source: string;
   recordId: string | null;
   excerpt: string;
   pattern: string;
 }
 
-export interface StepValidation {
-  index: number;
-  tool: string;
-  ok: boolean;
-  error?: string;
+interface Common {
+  attempts: number;
+  llm: string;
+  security: SecurityFinding[];
+  /** Goals the model proposed that the user's own message did not justify (likely injection). */
+  rejected: Array<{ goal: GoalType; reason: string }>;
 }
 
-export type PlannerOutcome =
-  | {
-      kind: "plan";
-      steps: PlanStep[];
-      confidence: Confidence;
-      confidenceReason: string;
-      validation: StepValidation[];
-      attempts: number;
-      llm: string;
-      security: SecurityFinding[];
-    }
-  | {
-      kind: "needs_clarification";
-      question: string;
-      missing: string[];
-      attempts: number;
-      llm: string;
-      security: SecurityFinding[];
-    };
+export type IntentOutcome =
+  | (Common & { kind: "goal"; goal: Goal })
+  | (Common & { kind: "unavailable"; goalType: GoalType; goal: Goal | null })
+  | (Common & { kind: "needs_clarification"; question: string; missing: string[] });

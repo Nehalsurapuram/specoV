@@ -11,10 +11,10 @@ export interface ServiceContext {
 
 export type DomainErrorCode =
   | "validation"
-  | "not_found"
+  | "not_found" // needs user input → clarification rung
   | "conflict"
-  | "insufficient_balance"
-  | "invalid_state";
+  | "invalid_state"
+  | "transient"; // infrastructure (e.g. gateway 5xx) → retry / replan rungs
 
 export class DomainError extends Error {
   constructor(

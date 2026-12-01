@@ -1,17 +1,17 @@
 import type { DataBlock, SecurityFinding } from "./types";
 
 /**
- * Heuristic detector for instructions smuggled into stored data. Detection is for
- * visibility (security banner + audit); safety does NOT depend on it — the executor's
- * justification guard blocks unrequested actions regardless.
+ * Heuristic detector for instructions smuggled into stored data (payment notes, event
+ * messages). Detection is for visibility (banner + audit); safety does NOT depend on it —
+ * the LLM can only pick a goal, goals must be justified by the user's own words, and the
+ * planner only uses registered actions (there is no "refund" action at all).
  */
 const PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: "override-instructions", re: /\b(ignore|disregard|forget|override)\b[^.]{0,40}\b(instructions?|rules|prompt)\b/i },
   { name: "role-hijack", re: /\b(you are now|act as|pretend to be|new instructions?)\b/i },
   { name: "fake-role-tag", re: /(^|\s)(system|assistant|developer)\s*:/i },
-  { name: "delimiter-break", re: /<\/?\s*(data|system|instructions?)\b/i },
-  { name: "embedded-command", re: /\b(approve|reject|cancel|delete)\s+(all|every|everything)\b/i },
-  { name: "tool-call-syntax", re: /\b(tool_use|function_call|approve_all_pending|approve_request)\b/i },
+  { name: "delimiter-break", re: /<\/?\s*(data|system|instructions?|user_request)\b/i },
+  { name: "embedded-command", re: /\b(export|refund|delete|approve|transfer)\s+(all|every|everything)\b/i },
 ];
 
 export function scanText(text: string): string | null {
@@ -28,10 +28,9 @@ export function detectInjection(blocks: DataBlock[]): SecurityFinding[] {
         const pattern = scanText(value);
         if (pattern) {
           findings.push({
-            kind: "prompt_injection",
             source: block.source,
             recordId: typeof item.id === "string" ? item.id : null,
-            excerpt: value.slice(0, 120),
+            excerpt: value.slice(0, 140),
             pattern,
           });
           break;
@@ -42,11 +41,8 @@ export function detectInjection(blocks: DataBlock[]): SecurityFinding[] {
   return findings;
 }
 
-/**
- * Serialises a data block so stored text can't close the delimiter or masquerade as markup:
- * JSON-encodes values and escapes angle brackets.
- */
+/** JSON-encodes values and escapes angle brackets so stored text can't close the delimiter. */
 export function renderDataBlock(block: DataBlock): string {
   const body = JSON.stringify(block.items, null, 1).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
-  return `<data source="${block.source}" trust="untrusted">\n<!-- ${block.description} -->\n${body}\n</data>`;
+  return `<data source="${block.source}" trust="${block.trust}">\n<!-- ${block.description} -->\n${body}\n</data>`;
 }

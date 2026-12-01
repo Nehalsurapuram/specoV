@@ -65,6 +65,19 @@ export function formatRange(start: string, end: string): string {
   return start === end ? fmt(start) : `${fmt(start)} – ${fmt(end)}`;
 }
 
+/** Previous calendar month relative to `today`, e.g. 2026-12-01 → 2026-11-01..2026-11-30. */
+export function lastMonth(today: string): { start: string; end: string } {
+  const d = toDate(today);
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1));
+  const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0));
+  return { start: toIso(start), end: toIso(end) };
+}
+
+/** Current calendar month to date. */
+export function thisMonth(today: string): { start: string; end: string } {
+  return { start: `${today.slice(0, 7)}-01`, end: today };
+}
+
 export function todayIso(): string {
   return toIso(new Date());
 }
